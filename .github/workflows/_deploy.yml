@@ -1,0 +1,57 @@
+name: Deploy (reusable)
+
+# Called by deploy-staging.yml and deploy-production.yml.
+# Secrets come from the GitHub environment named by `environment`.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies (includes FastAPI Cloud CLI)
+        run: pip install -r requirements.txt
+
+      # FastAPI Cloud has no pre-deploy hook, so migrations run here first.
+      # Its docs: add columns/tables BEFORE deploying code; drop them in a
+      # later release, after the code no longer uses them.
+      - name: Run database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Settings need a value to load; migrations don't use it.
+          JWT_SECRET_KEY: migrations-only-placeholder-not-used-0123456789
+          DEBUG: "false"
+        run: alembic upgrade head
+
+      # Waits for the build and rollout; exits non-zero if either fails.
+      # FastAPI Cloud keeps the last good deployment serving if this one fails.
+      - name: Deploy to FastAPI Cloud
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
+        run: fastapi deploy
+
+      - name: Smoke test
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: bash .github/scripts/smoke_test.sh
