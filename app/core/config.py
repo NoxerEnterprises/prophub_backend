@@ -19,8 +19,10 @@ class Settings(BaseSettings):
     DATABASE_URL: Annotated[str, Field(min_length=1)]
 
     SUPABASE_URL: str = ""
+    '''Used new key instead of old legacy key'''
     SUPABASE_ANON_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
+
     SUPABASE_STORAGE_BUCKET: str = "property-media"
 
     JWT_SECRET_KEY: Annotated[str, Field(min_length=32)]

@@ -1,0 +1,13 @@
+# Added on top of .gitignore. .env files are never uploaded by the CLI.
+# Files below aren't needed at runtime, so keep the upload small.
+image (1).png
+*.png
+docs/
+tests/
+.github/
+Dockerfile
+.dockerignore
+Makefile
+README.md
+pytest.ini
+prophub_backend/
